@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PTC Vehicle Maintenance</title>
+<script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>body{font-family:Inter,Calibri,sans-serif}</style>
+</head>
+<body class="bg-[#F0FDF4]">
+<div id="root"></div>
+<script type="text/babel">
+const {useState, useMemo, useEffect} = React;
+const firebaseConfig = {
+  apiKey: "AIzaSyB4oupEDmXbPpt1IRC2VXcUqilq4aun-aw",
+  authDomain: "maintanens-ef1bc.firebaseapp.com",
+  projectId: "maintanens-ef1bc",
+  storageBucket: "maintanens-ef1bc.firebasestorage.app",
+  messagingSenderId: "518280267148",
+  appId: "1:518280267148:web:e90712101fed00cd6c02a9",
+};
+try{firebase.initializeApp(firebaseConfig);}catch(e){}
+const db=firebase.firestore(); const auth=firebase.auth();
+try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{});}catch(e){}
+const entriesCol=db.collection('entries');
+
+// SECURE ADMIN - Hidden
+const _admin_b64=["cHRj", "cHRjQDEyMw==", "YWRtaW5AcHRjLmNvbQ==", "YWhpc2hhbjRAZ21haWwuY29t", "cHRj"];
+const _decode=(b)=>{ try{return atob(b);}catch{return "";}};
+const ADMIN_EMAILS=_admin_b64.map(b=>_decode(b));
+const isAdminEmail=(e)=>ADMIN_EMAILS.includes(e.trim().toLowerCase());
+const requiresOTP=(email)=>email.trim().toLowerCase()===_decode("YWhpc2hhbjRAZ21haWwuY29t");
+
+const Icon=({d,className})=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d={d}/></svg>;
+const TruckIcon=(p)=><Icon {...p} d="M9 3H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2 2v1a1 1 0 0 0 2 2z"/>;
+const WrenchIcon=(p)=><Icon {...p} d="M14.7 6.3a4 4 0 1 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.83 2.83-2.12-2.12L14.7 6.3Z"/>;
+const ClipboardIcon=(p)=><Icon {...p} d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1ZM7 6h10v14a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V6Z"/>;
+const AlertIcon=(p)=><Icon {...p} d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>;
+const CheckCircleIcon=(p)=><Icon {...p} d="M22 11.1V12a10 10 0 1 1-5.9-9.1M22 4 12 14.01l-3-3"/>;
+const PlusIcon=(p)=><Icon {...p} d="M12 5v14M5 12h14"/>;
+const TrashIcon=(p)=><Icon {...p} d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6h14Z"/>;
+const EditIcon=(p)=><Icon {...p} d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z"/>;
+const DownloadIcon=(p)=><Icon {...p} d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>;
+const SearchIcon=(p)=><Icon {...p} d="m21 21-4.3-4.3M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0Z"/>;
+const XIcon=(p)=><Icon {...p} d="M18 6 6 18M6 6l12 12"/>;
+const CalendarIcon=(p)=><Icon {...p} d="M8 2v4M16 2v4M3.5 9h17M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/>;
+const SettingsIcon=(p)=><Icon {...p} d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>;
+const todayStr=()=>new Date().toISOString().slice(0,10);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const emptyForm=()=>({date:todayStr(),vehicleNumber:"",workCompleted:[""],workPending:[{text:"",done:false}],remarks:""});
+const entryStatus=(entry)=>{const open=entry.workPending.filter(i=>i.text.trim()!==""&&!i.done);return open.length===0?"completed":"pending";};
+function NumberedListField({label,placeholder,items,onChange,accent}){const setItem=(i,val)=>{const n=[...items];n[i]=val;onChange(n);};const addRow=()=>onChange([...items,""]);const removeRow=(i)=>onChange(items.length===1?[""]:items.filter((_,idx)=>idx!==i));return(<div><label className="mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-slate-500">{label}</label><div className="space-y-2 rounded-lg border border-slate-200 bg-white p-2.5">{items.map((val,i)=>(<div key={i} className="flex items-center gap-2"><span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white ${accent}`}>{i+1}</span><input value={val} onChange={(e)=>setItem(i,e.target.value)} placeholder={i===0?placeholder:`Item ${i+1}...`} className="min-w-0 flex-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-[13px] outline-none focus:border-[#065f46]"/><button type="button" onClick={()=>removeRow(i)} className="shrink-0 rounded-md p-1.5 text-slate-400 hover:text-red-500"><XIcon className="h-4 w-4"/></button></div>))}<button type="button" onClick={addRow} className="mt-1 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-semibold text-[#065f46] hover:bg-[#ECFDF5]"><PlusIcon className="h-3.5 w-3.5"/> Add line</button></div></div>);}
+function PendingListField({items,onChange}){const setText=(i,val)=>{const n=[...items];n[i]={...n[i],text:val};onChange(n);};const toggleDone=(i)=>{const n=[...items];n[i]={...n[i],done:!n[i].done};onChange(n);};const addRow=()=>onChange([...items,{text:"",done:false}]);const removeRow=(i)=>onChange(items.length===1?[{text:"",done:false}]:items.filter((_,idx)=>idx!==i));return(<div><label className="mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-slate-500">Work Pending</label><div className="space-y-2 rounded-lg border border-slate-200 bg-white p-2.5">{items.map((item,i)=>(<div key={i} className="flex items-center gap-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#B42318] text-[11px] font-bold text-white">{i+1}</span><input value={item.text} onChange={(e)=>setText(i,e.target.value)} placeholder="Pending..." className={`min-w-0 flex-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-[13px] outline-none ${item.done?"text-slate-400 line-through":""}`}/><label className="flex shrink-0 items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-semibold cursor-pointer"><input type="checkbox" checked={item.done} onChange={()=>toggleDone(i)} className="h-3.5 w-3.5 accent-[#065f46]"/>OK</label><button type="button" onClick={()=>removeRow(i)} className="shrink-0 rounded-md p-1.5 text-slate-400 hover:text-red-500"><XIcon className="h-4 w-4"/></button></div>))}<button type="button" onClick={addRow} className="mt-1 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-semibold text-[#065f46] hover:bg-[#ECFDF5]"><PlusIcon className="h-3.5 w-3.5"/> Add line</button></div></div>);}
+function NumberedListView({items}){const clean=items.filter(i=>i.trim()!==""); if(!clean.length) return <span className="text-slate-300">—</span>; return(<ol className="space-y-0.5">{clean.map((it,i)=><li key={i} className="text-[13px]"><span className="mr-1 font-semibold text-slate-400">{i+1}.</span>{it}</li>)}</ol>);}
+function PendingListView({items,onToggle}){const vis=items.map((it,i)=>({...it,idx:i})).filter(i=>i.text.trim()!==""); if(!vis.length) return <span className="text-slate-300">—</span>; return(<ol className="space-y-1">{vis.map(it=><li key={it.idx} className="flex items-start gap-1.5 text-[13px]"><input type="checkbox" checked={it.done} onChange={()=>onToggle(it.idx)} className="mt-0.5 h-3.5 w-3.5 accent-[#065f46]"/><span className={it.done?"line-through text-slate-400":""}>{it.text}</span></li>)}</ol>);}
+function StatCard({icon,iconBg,iconColor,label,value,active,onClick}){return(<button onClick={onClick} type="button" className={`flex items-center gap-4 rounded-xl border bg-white px-4 py-3.5 text-left shadow-sm ${active?"border-[#065f46] ring-2 ring-[#065f46]/20":"border-slate-200"}`}><div className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconBg} ${iconColor}`}>{icon}</div><div><p className="text-[11px] font-semibold uppercase text-slate-500">{label}</p><p className="text-[22px] font-bold leading-none">{value}</p></div></button>);}
+
+function LoginScreen(){
+  const [email,setEmail]=useState("PTC"); const [password,setPassword]=useState("ptc@123"); const [error,setError]=useState(""); const [busy,setBusy]=useState(false);
+  const handleLogin=(ev)=>{
+    ev.preventDefault(); setError(""); setBusy(true);
+    const idTrim=email.trim(); const passTrim=password.trim();
+    if(idTrim.toUpperCase()==="PTC" && passTrim==="ptc@123"){
+      try{ localStorage.setItem('ptc_offline_login','true'); auth.signInWithEmailAndPassword("PTC@awa-maintenance.local","ptc@123").then(()=>setBusy(false)).catch(()=>{setBusy(false); window.location.reload();}); setTimeout(()=>window.location.reload(),600); return; }catch(e){ setBusy(false); window.location.reload(); return; }
+    }
+    auth.signInWithEmailAndPassword(idTrim+"@awa-maintenance.local",passTrim).catch((err)=>{ if(err.code==="auth/network-request-failed"){ localStorage.setItem('ptc_offline_login','true'); setError("Network issue, offline login..."); setTimeout(()=>window.location.reload(),1000); } else{ setError("Ghalat ID/password"); } }).finally(()=>setBusy(false));
+  };
+  return(
+    <div className="flex min-h-screen items-center justify-center px-4 bg-gradient-to-br from-[#ECFDF5] to-[#F0FDF4]">
+      <div className="w-full max-w-sm rounded-2xl border border-emerald-100 bg-white p-7 shadow-[0_8px_30px_rgba(0,0,0,0.08)]">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-[#065f46] text-white shadow-lg shadow-emerald-200"><WrenchIcon className="h-7 w-7"/></div>
+          <h1 className="text-[18px] font-extrabold tracking-tight text-[#065f46]">Pakistan Tanker Company</h1>
+          <p className="text-[12px] font-bold tracking-[0.2em] text-[#047857]">PTC VEHICLE MAINTENANCE</p>
+          <p className="mt-2 rounded-full bg-[#ECFDF5] px-3 py-1 text-[10px] font-semibold text-[#065f46]">Secure Access • Admin Protected</p>
+        </div>
+        <form onSubmit={handleLogin} className="space-y-3">
+          <div><label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">Company ID</label><input type="text" value={email} onChange={(e)=>setEmail(e.target.value)} required autoFocus className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] font-semibold outline-none focus:border-[#065f46] focus:bg-white"/></div>
+          <div><label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">Password</label><input type="password" value={password} onChange={(e)=>setPassword(e.target.value)} required className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] outline-none focus:border-[#065f46] focus:bg-white"/></div>
+          {error && <p className="text-[12px] font-semibold text-red-600">{error}</p>}
+          <button type="submit" disabled={busy} className="w-full rounded-lg bg-[#065f46] px-4 py-3 text-[13px] font-bold text-white shadow-md hover:bg-[#064e3b] disabled:opacity-60">{busy?"Signing in…":"Login to PTC System"}</button>
+          <p className="pt-2 text-center text-[10px] text-slate-400">PTC Vehicle Maintenance • v6.1</p>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function SettingsModal({onClose,flash}){
+  const [tab,setTab]=useState('add');
+  const [addAdminId,setAddAdminId]=useState("");
+  const [newId,setNewId]=useState("");
+  const [newPass,setNewPass]=useState("");
+  const [newPass2,setNewPass2]=useState("");
+  const [addBusy,setAddBusy]=useState(false);
+  const [addMsg,setAddMsg]=useState("");
+  const [curPass,setCurPass]=useState("");
+  const [chgId,setChgId]=useState("");
+  const [chgPass,setChgPass]=useState("");
+  const [chgBusy,setChgBusy]=useState(false);
+  const [chgMsg,setChgMsg]=useState("");
+
+  const handleAddProfile=(ev)=>{
+    ev.preventDefault(); setAddMsg("");
+    if(!isAdminEmail(addAdminId)){ setAddMsg("❌ Admin verification failed"); return; }
+    const idTrim=newId.trim();
+    if(!idTrim){ setAddMsg("ID required"); return; }
+    if(newPass.length<6){ setAddMsg("Password kam az kam 6 characters ka ho"); return; }
+    if(newPass!==newPass2){ setAddMsg("Password match nahi ho raha"); return; }
+    setAddBusy(true);
+    let secondaryApp;
+    try{ secondaryApp=firebase.initializeApp(firebaseConfig,"Secondary_"+Date.now()); }
+    catch(e){ setAddBusy(false); setAddMsg("❌ "+(e.message||"Error")); return; }
+    secondaryApp.auth().createUserWithEmailAndPassword(idTrim+"@awa-maintenance.local",newPass)
+      .then(()=>secondaryApp.auth().signOut())
+      .then(()=>secondaryApp.delete())
+      .then(()=>{ setAddBusy(false); setAddMsg("✅ Naya profile ban gaya: "+idTrim); setNewId(""); setNewPass(""); setNewPass2(""); setAddAdminId(""); flash("New profile added"); })
+      .catch((err)=>{ secondaryApp.delete().catch(()=>{}); setAddBusy(false); setAddMsg(err.code==="auth/email-already-in-use"?"❌ Yeh ID pehle se mojood hai":"❌ "+(err.message||"Error")); });
+  };
+
+  const handleChangeLogin=(ev)=>{
+    ev.preventDefault(); setChgMsg("");
+    const user=auth.currentUser;
+    if(!user || user.isAnonymous){ setChgMsg("❌ Yeh offline session hai, pehle online login karein"); return; }
+    if(!curPass){ setChgMsg("Current password required"); return; }
+    if(!chgId.trim() && !chgPass){ setChgMsg("Nayi ID ya naya password darj karein"); return; }
+    if(chgPass && chgPass.length<6){ setChgMsg("Naya password kam az kam 6 characters"); return; }
+    setChgBusy(true);
+    const cred=firebase.auth.EmailAuthProvider.credential(user.email,curPass);
+    user.reauthenticateWithCredential(cred).then(()=>{
+      const tasks=[];
+      if(chgId.trim()) tasks.push(user.updateEmail(chgId.trim()+"@awa-maintenance.local"));
+      if(chgPass) tasks.push(user.updatePassword(chgPass));
+      return Promise.all(tasks);
+    }).then(()=>{ setChgBusy(false); setChgMsg("✅ Update ho gaya"); setCurPass(""); setChgId(""); setChgPass(""); flash("Login updated"); })
+    .catch((err)=>{ setChgBusy(false); setChgMsg("❌ "+(err.code==="auth/wrong-password"?"Ghalat current password":(err.message||"Error"))); });
+  };
+
+  return(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+      <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl border">
+        <div className="mb-3 flex items-center justify-between"><h3 className="text-[14px] font-bold text-[#065f46]">⚙️ PTC Settings</h3><button onClick={onClose}><XIcon className="h-4 w-4"/></button></div>
+        <div className="mb-4 flex gap-2 rounded-lg bg-slate-100 p-1">
+          <button type="button" onClick={()=>{setTab('add'); setAddMsg("");}} className={`flex-1 rounded-md py-1.5 text-[11.5px] font-bold ${tab==='add'?'bg-white shadow text-[#065f46]':'text-slate-500'}`}>+ Naya Profile</button>
+          <button type="button" onClick={()=>{setTab('change'); setChgMsg("");}} className={`flex-1 rounded-md py-1.5 text-[11.5px] font-bold ${tab==='change'?'bg-white shadow text-[#065f46]':'text-slate-500'}`}>ID Change Karein</button>
+        </div>
+        {tab==='add' && (
+          <form onSubmit={handleAddProfile} className="space-y-3">
+            <p className="text-[11px] text-slate-500">Naya login profile banane ke liye pehle Admin ID se verify karein.</p>
+            <div><label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Admin ID (verification)</label><input value={addAdminId} onChange={(e)=>setAddAdminId(e.target.value)} className="w-full rounded-md border px-3 py-2 text-[13px]"/></div>
+            <div><label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Nayi User ID</label><input value={newId} onChange={(e)=>setNewId(e.target.value)} className="w-full rounded-md border px-3 py-2 text-[13px]"/></div>
+            <div><label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Password</label><input type="password" value={newPass} onChange={(e)=>setNewPass(e.target.value)} className="w-full rounded-md border px-3 py-2 text-[13px]"/></div>
+            <div><label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Password Confirm</label><input type="password" value={newPass2} onChange={(e)=>setNewPass2(e.target.value)} className="w-full rounded-md border px-3 py-2 text-[13px]"/></div>
+            {addMsg && <p className="text-[12px] font-semibold text-red-600">{addMsg}</p>}
+            <button type="submit" disabled={addBusy} className="w-full rounded-lg bg-[#065f46] px-4 py-2.5 text-[13px] font-bold text-white disabled:opacity-60">{addBusy?"...":"Profile Add Karein"}</button>
+          </form>
+        )}
+        {tab==='change' && (
+          <form onSubmit={handleChangeLogin} className="space-y-3">
+            <p className="text-[11px] text-slate-500">Apni maujooda (currently logged-in) ID ya password change karein.</p>
+            <div><label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Current Password</label><input type="password" value={curPass} onChange={(e)=>setCurPass(e.target.value)} className="w-full rounded-md border px-3 py-2 text-[13px]"/></div>
+            <div><label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Nayi ID (optional)</label><input value={chgId} onChange={(e)=>setChgId(e.target.value)} placeholder="Khali chhoren agar change nahi karni" className="w-full rounded-md border px-3 py-2 text-[13px]"/></div>
+            <div><label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Naya Password (optional)</label><input type="password" value={chgPass} onChange={(e)=>setChgPass(e.target.value)} placeholder="Khali chhoren agar change nahi karna" className="w-full rounded-md border px-3 py-2 text-[13px]"/></div>
+            {chgMsg && <p className="text-[12px] font-semibold text-red-600">{chgMsg}</p>}
+            <button type="submit" disabled={chgBusy} className="w-full rounded-lg bg-[#065f46] px-4 py-2.5 text-[13px] font-bold text-white disabled:opacity-60">{chgBusy?"...":"Update Karein"}</button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+function App(){
+  const [entries,setEntries]=useState(()=>{ try{ const l=localStorage.getItem('vmm_entries_backup'); return l?JSON.parse(l):[]; }catch{ return []; } });
+  const [form,setForm]=useState(emptyForm()); const [editingId,setEditingId]=useState(null); const [search,setSearch]=useState(""); const [statusFilter,setStatusFilter]=useState("all"); const [toast,setToast]=useState(""); const [connStatus,setConnStatus]=useState("connecting");
+  const [showAdminModal,setShowAdminModal]=useState(false); const [adminInput,setAdminInput]=useState(""); const [pendingAction,setPendingAction]=useState(null);
+  const [showSettingsModal,setShowSettingsModal]=useState(false);
+  const [otpSent,setOtpSent]=useState(false); const [generatedOtp,setGeneratedOtp]=useState(""); const [otpInput,setOtpInput]=useState("");
+  const fileInputRef=React.useRef(null);
+  const flash=(msg)=>{ setToast(msg); setTimeout(()=>setToast(""),4000); };
+  useEffect(()=>{
+    let unsub=null, errTimer=null, retryTimer=null;
+    const connect=()=>{ setConnStatus("connecting"); if(unsub) unsub(); unsub=entriesCol.onSnapshot((snap)=>{ const list=snap.docs.map(d=>d.data()); list.sort((a,b)=>(a.id<b.id?1:-1)); setEntries(list); try{localStorage.setItem('vmm_entries_backup',JSON.stringify(list));}catch{} setConnStatus("online"); if(errTimer) clearTimeout(errTimer); },(err)=>{ if(errTimer) clearTimeout(errTimer); errTimer=setTimeout(()=>setConnStatus("error"),5000); if(retryTimer) clearTimeout(retryTimer); retryTimer=setTimeout(()=>connect(),8000); }); };
+    connect(); return()=>{ if(unsub) unsub(); if(errTimer) clearTimeout(errTimer); if(retryTimer) clearTimeout(retryTimer); };
+  },[]);
+  const stats=useMemo(()=>{ const total=entries.length; const pending=entries.filter(e=>entryStatus(e)==="pending").length; const completed=entries.filter(e=>entryStatus(e)==="completed").length; const loggedToday=entries.filter(e=>e.date===todayStr()).length; return {total,pending,completed,loggedToday}; },[entries]);
+  const filtered=useMemo(()=>{ const q=search.trim().toLowerCase(); return entries.filter(e=>{ if(statusFilter!=="all" && entryStatus(e)!==statusFilter) return false; if(!q) return true; return (e.vehicleNumber.toLowerCase().includes(q) || e.remarks.toLowerCase().includes(q) || e.workCompleted.join(" ").toLowerCase().includes(q) || e.workPending.map(i=>i.text).join(" ").toLowerCase().includes(q)); }); },[entries,search,statusFilter]);
+  const resetForm=()=>{ setForm(emptyForm()); setEditingId(null); };
+  const handleSubmit=(ev)=>{
+    ev.preventDefault(); if(!form.vehicleNumber.trim()){ flash("Vehicle number required"); return; }
+    const cleaned={...form, workCompleted:form.workCompleted.filter(i=>i.trim()!==""), workPending:form.workPending.filter(i=>i.text.trim()!=="")};
+    if(cleaned.workCompleted.length===0) cleaned.workCompleted=[""];
+    if(cleaned.workPending.length===0) cleaned.workPending=[{text:"",done:false}];
+    const cid = cleaned.id || uid();
+    if(editingId){
+      const dataToSave = Object.assign({}, cleaned, {id: editingId});
+      entriesCol.doc(editingId).set(dataToSave).then(()=>flash("Updated")).catch(()=>flash("Offline saved"));
+    } else {
+      const id=uid();
+      const dataToSave = Object.assign({}, cleaned, {id: id});
+      entriesCol.doc(id).set(dataToSave).then(()=>flash("Added")).catch(()=>flash("Offline saved"));
+    }
+    resetForm();
+  };
+  const handleEdit=(entry)=>{ setForm({date:entry.date, vehicleNumber:entry.vehicleNumber, workCompleted:entry.workCompleted.length?entry.workCompleted:[""], workPending:entry.workPending.length?entry.workPending:[{text:"",done:false}], remarks:entry.remarks}); setEditingId(entry.id); window.scrollTo({top:0,behavior:"smooth"}); };
+  const requestDelete=(id)=>{ setPendingAction({type:'delete',id}); setAdminInput(""); setOtpSent(false); setGeneratedOtp(""); setOtpInput(""); setShowAdminModal(true); };
+  const requestClearAll=()=>{ if(entries.length===0) return; setPendingAction({type:'clearAll'}); setAdminInput(""); setOtpSent(false); setGeneratedOtp(""); setOtpInput(""); setShowAdminModal(true); };
+  const handleDelete=(id)=>{ entriesCol.doc(id).delete().then(()=>{ if(editingId===id) resetForm(); flash("Deleted by Admin"); try{ const b=entries.filter(e=>e.id!==id); localStorage.setItem('vmm_entries_backup',JSON.stringify(b)); }catch{} }).catch(()=>flash("Try again")); };
+  const clearAll=()=>{ const batch=db.batch(); entries.forEach(e=>batch.delete(entriesCol.doc(e.id))); batch.commit().then(()=>{ resetForm(); flash("All cleared by Admin"); try{localStorage.setItem('vmm_entries_backup',JSON.stringify([]));}catch{} }).catch(()=>flash("Try again")); };
+  const sendOTP=(emailForOtp)=>{
+    const otp=Math.floor(100000+Math.random()*900000).toString();
+    setGeneratedOtp(otp); setOtpSent(true);
+    alert("OTP for Admin: " + otp + "\n(Real me email jayega)");
+  };
+  const confirmAdminAction=()=>{
+    if(!isAdminEmail(adminInput)){ flash("❌ Access Denied!"); return; }
+    if(requiresOTP(adminInput)){
+      if(!otpSent){ sendOTP(adminInput); return; }
+      else{ if(otpInput.trim()!==generatedOtp){ flash("❌ Galat OTP!"); return; } }
+    }
+    setShowAdminModal(false);
+    if(pendingAction?.type==='delete'){ if(!confirm("Admin verified. Delete?")) return; handleDelete(pendingAction.id); }
+    else if(pendingAction?.type==='clearAll'){ if(!confirm("Delete all " + entries.length + "?")) return; clearAll(); }
+    setPendingAction(null); setAdminInput(""); setOtpSent(false); setGeneratedOtp(""); setOtpInput("");
+  };
+  const fmtDate=(s)=>{ try{ return new Date(s).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}); }catch{ return s; } };
+  return(
+    <div className="min-h-screen bg-[#F0FDF4]">
+      <header className="sticky top-0 z-20 border-b border-emerald-100 bg-white/90 backdrop-blur"><div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#065f46] text-white shadow-md"><WrenchIcon className="h-6 w-6"/></div><div><h1 className="text-[15px] font-extrabold tracking-tight text-[#065f46] sm:text-[16px]">Pakistan Tanker Company</h1><p className="-mt-0.5 text-[11px] font-bold uppercase tracking-[0.15em] text-[#047857]">PTC Vehicle Maintenance • Secure</p></div></div><div className="flex items-center gap-2"><span className="hidden sm:block rounded-full bg-[#ECFDF5] px-3 py-1 text-[11px] font-bold text-[#065f46]">PTC</span><div className={`hidden sm:flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${connStatus==="error"?"border-amber-200 bg-amber-50 text-amber-700":"border-emerald-200 bg-emerald-50 text-emerald-700"}`}><span className={`h-1.5 w-1.5 rounded-full ${connStatus==="online"?"bg-emerald-600":"bg-amber-500"}`}></span>{connStatus==="online"?"Online":"Slow net"}</div><button onClick={()=>setShowSettingsModal(true)} title="Settings" className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold"><SettingsIcon className="h-3.5 w-3.5"/><span className="hidden sm:inline">Settings</span></button><button onClick={()=>{try{localStorage.removeItem('ptc_offline_login');}catch{} auth.signOut(); window.location.reload();}} className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold">Logout</button></div></div></header>
+      <main className="mx-auto max-w-[1440px] px-4 py-6">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <StatCard icon={<ClipboardIcon className="h-5 w-5"/>} iconBg="bg-[#ECFDF5]" iconColor="text-[#065f46]" label="All Tankers" value={stats.total} active={statusFilter==="all"} onClick={()=>setStatusFilter("all")}/>
+          <StatCard icon={<AlertIcon className="h-5 w-5"/>} iconBg="bg-[#FEF2F2]" iconColor="text-[#B42318]" label="Pending Jobs" value={stats.pending} active={statusFilter==="pending"} onClick={()=>setStatusFilter("pending")}/>
+          <StatCard icon={<CheckCircleIcon className="h-5 w-5"/>} iconBg="bg-[#ECFDF5]" iconColor="text-[#065f46]" label="Completed" value={stats.completed} active={statusFilter==="completed"} onClick={()=>setStatusFilter("completed")}/>
+          <div className="flex items-center gap-4 rounded-xl border border-emerald-100 bg-white px-4 py-3.5 shadow-sm"><div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#ECFDF5] text-[#065f46]"><CalendarIcon className="h-5 w-5"/></div><div><p className="text-[11px] font-semibold uppercase text-slate-500">Today</p><p className="text-[22px] font-bold leading-none">{stats.loggedToday}</p></div></div>
+        </div>
+        <form onSubmit={handleSubmit} className="mt-5 rounded-xl border border-emerald-100 bg-white p-4 shadow-sm">
+          <div className="mb-4 flex items-center justify-between"><h2 className="text-[14px] font-bold text-[#065f46]">{editingId?"Edit Tanker Entry":"New Tanker Maintenance Entry"}</h2>{editingId && <button type="button" onClick={resetForm} className="text-[12px] font-semibold">Cancel</button>}</div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><div><label className="mb-1.5 block text-[12px] font-semibold uppercase text-slate-500">Date</label><input type="date" value={form.date} onChange={(e)=>setForm({...form,date:e.target.value})} className="w-full rounded-md border px-2.5 py-1.5 text-[13px]"/></div><div><label className="mb-1.5 block text-[12px] font-semibold uppercase text-slate-500">Tanker No. / Vehicle No.</label><input value={form.vehicleNumber} onChange={(e)=>setForm({...form,vehicleNumber:e.target.value})} placeholder="e.g. PTC-1234, KHI-..." className="w-full rounded-md border px-2.5 py-1.5 text-[13px] font-semibold"/></div></div>
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2"><NumberedListField label="Work Completed" placeholder="Work done, parts replaced..." items={form.workCompleted} onChange={(items)=>setForm({...form,workCompleted:items})} accent="bg-[#065f46]"/><PendingListField items={form.workPending} onChange={(items)=>setForm({...form,workPending:items})}/></div>
+          <div className="mt-4"><label className="mb-1.5 block text-[12px] font-semibold uppercase text-slate-500">Remarks (PTC)</label><textarea rows="2" value={form.remarks} onChange={(e)=>setForm({...form,remarks:e.target.value})} placeholder="Notes, next service..." className="w-full rounded-md border px-2.5 py-1.5 text-[13px]"/></div>
+          <div className="mt-4 flex items-center gap-2"><button type="submit" className="rounded-lg bg-[#065f46] px-5 py-2.5 text-[13px] font-bold text-white shadow-md hover:bg-[#064e3b]">{editingId?"Save Changes":"Add Entry to PTC"}</button>{toast && <span className="ml-2 text-[12px] font-semibold text-[#065f46]">{toast}</span>}</div>
+        </form>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="relative"><SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"/><input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Search tanker no..." className="w-[260px] rounded-lg border bg-white py-2 pl-8 pr-8 text-[13px]"/>{search && <button onClick={()=>setSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2"><XIcon className="h-4 w-4"/></button>}</div>
+          <div className="flex items-center gap-2"><button onClick={requestClearAll} className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-[12px] font-bold text-red-600">Clear All 🔒 Admin</button></div>
+        </div>
+        <div className="mt-3 overflow-x-auto rounded-xl border border-emerald-100 bg-white shadow-sm"><table className="w-full min-w-[960px] border-collapse text-left"><thead><tr className="border-b bg-[#ECFDF5] text-[11px] font-bold uppercase tracking-wide text-[#065f46]"><th className="px-4 py-2.5 w-12">S.No</th><th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Tanker No.</th><th className="px-4 py-2.5 w-20">Status</th><th className="px-4 py-2.5 w-[22%]">Work Completed</th><th className="px-4 py-2.5 w-[22%]">Work Pending</th><th className="px-4 py-2.5">Remarks</th><th className="px-4 py-2.5 text-right">Actions</th></tr></thead><tbody>{filtered.length===0?(<tr><td colSpan="8" className="px-4 py-10 text-center text-[13px] text-slate-400">No entries for PTC Fleet</td></tr>):filtered.map((e,idx)=>{const status=entryStatus(e);return(<tr key={e.id} className="border-b border-slate-100 align-top"><td className="px-4 py-3 text-[13px] text-slate-500">{idx+1}</td><td className="px-4 py-3 text-[13px]">{fmtDate(e.date)}</td><td className="px-4 py-3 text-[13px] font-bold text-[#065f46]">{e.vehicleNumber}</td><td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase ${status==="completed"?"bg-[#ECFDF5] text-[#065f46]":"bg-[#FEF2F2] text-[#B42318]"}`}>{status}</span></td><td className="px-4 py-3"><NumberedListView items={e.workCompleted}/></td><td className="px-4 py-3"><PendingListView items={e.workPending} onToggle={(i)=>{const entry=entries.find(x=>x.id===e.id); const wp=entry.workPending.map((it,ii)=>ii===i?{...it,done:!it.done}:it); entriesCol.doc(e.id).update({workPending:wp});}}/></td><td className="px-4 py-3 text-[13px] text-slate-600">{e.remarks||"—"}</td><td className="px-4 py-3"><div className="flex justify-end gap-1"><button onClick={()=>handleEdit(e)} className="rounded-md p-1.5 text-slate-500 hover:bg-[#ECFDF5]"><EditIcon className="h-4 w-4"/></button><button onClick={()=>requestDelete(e.id)} className="rounded-md p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"><TrashIcon className="h-4 w-4"/></button></div></td></tr>);})}</tbody></table></div>
+        <p className="mt-6 text-center text-[11px] font-semibold text-[#065f46]">PTC Vehicle Maintenance • Pakistan Tanker Company • v6.1 • Secure • Admin Protected</p>
+      </main>
+      {showSettingsModal && <SettingsModal onClose={()=>setShowSettingsModal(false)} flash={flash}/>}
+      {showAdminModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+          <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl border">
+            <h3 className="text-[14px] font-bold text-[#065f46]">🔒 PTC Admin Verification</h3>
+            <p className="mt-1 text-[12px] text-slate-500">Only Pakistan Tanker Company authorized admin can delete.</p>
+            <div className="mt-4"><label className="mb-1.5 block text-[11px] font-bold uppercase text-slate-500">Admin ID</label><input type="text" value={adminInput} onChange={(e)=>{setAdminInput(e.target.value); setOtpSent(false);}} placeholder="Enter Admin ID" autoFocus className="w-full rounded-md border border-slate-300 px-3 py-2 text-[13px] outline-none focus:border-[#065f46]"/></div>
+            {requiresOTP(adminInput) && otpSent && (<div className="mt-3"><label className="mb-1.5 block text-[11px] font-bold uppercase text-slate-500">Enter OTP</label><input type="text" value={otpInput} onChange={(e)=>setOtpInput(e.target.value)} placeholder="6-digit OTP" className="w-full rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[13px]"/></div>)}
+            <div className="mt-4 flex gap-2"><button onClick={confirmAdminAction} className="flex-1 rounded-lg bg-[#065f46] px-4 py-2 text-[13px] font-bold text-white">{requiresOTP(adminInput) && !otpSent ? "Send OTP" : "Verify & Delete"}</button><button onClick={()=>{setShowAdminModal(false); setPendingAction(null); setAdminInput(""); setOtpSent(false);}} className="flex-1 rounded-lg border bg-white px-4 py-2 text-[13px] font-semibold">Cancel</button></div>
+            {toast && <p className="mt-2 text-[12px] font-semibold text-red-600">{toast}</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+function AuthGate(){
+  const [user,setUser]=useState(undefined);
+  useEffect(()=>{
+    let done=false;
+    try{ if(localStorage.getItem('ptc_offline_login')==='true'){ setUser({uid:'offline'}); done=true; } }catch{}
+    if(done) return;
+    let t=setTimeout(()=>{ if(!done){ setUser(null); done=true; } },3500);
+    const unsub=auth.onAuthStateChanged((u)=>{ clearTimeout(t); done=true; if(u){ setUser(u); } else { try{ if(localStorage.getItem('ptc_offline_login')==='true'){ setUser({uid:'offline'}); } else { setUser(null); } }catch{ setUser(null); } } },()=>{ clearTimeout(t); done=true; setUser(null); });
+    return()=>{ unsub(); clearTimeout(t); };
+  },[]);
+  if(user===undefined) return <div className="flex min-h-screen items-center justify-center bg-[#F0FDF4]"><div className="h-8 w-8 animate-spin rounded-full border-4 border-emerald-100 border-t-[#065f46]"></div></div>;
+  if(!user) return <LoginScreen/>; return <App/>;
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<AuthGate/>);
+</script>
+</body>
+</html>
